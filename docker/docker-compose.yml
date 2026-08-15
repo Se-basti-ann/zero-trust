@@ -1,0 +1,133 @@
+services:
+
+  postgres:
+    image: postgres:16
+    container_name: zt-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: hce_db
+      POSTGRES_USER: hce_user
+      POSTGRES_PASSWORD: HcePass2024!
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - zt-internal
+    ports:
+      - "5432:5432"
+    mem_limit: 256m
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:23.0.7
+    container_name: zt-keycloak
+    restart: unless-stopped
+    command: start-dev
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/hce_db
+      KC_DB_USERNAME: hce_user
+      KC_DB_PASSWORD: HcePass2024!
+      KC_HOSTNAME: 3.228.25.227
+      KC_HOSTNAME_STRICT: "false"
+      KC_HOSTNAME_STRICT_HTTPS: "false"
+      KC_HTTP_ENABLED: "true"
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: Admin2024!
+      JAVA_OPTS_APPEND: "-Xms128m -Xmx384m"
+    ports:
+      - "8080:8080"
+    depends_on:
+      - postgres
+    networks:
+      - zt-internal
+      - zt-public
+    mem_limit: 512m
+
+  vault:
+    image: hashicorp/vault:1.15
+    container_name: zt-vault
+    restart: unless-stopped
+    cap_add:
+      - IPC_LOCK
+    environment:
+      VAULT_DEV_ROOT_TOKEN_ID: vault-root-token-dev
+      VAULT_DEV_LISTEN_ADDRESS: 0.0.0.0:8200
+    ports:
+      - "8200:8200"
+    networks:
+      - zt-internal
+    mem_limit: 128m
+
+  wazuh:
+    image: wazuh/wazuh-manager:4.7.3
+    container_name: zt-wazuh
+    restart: unless-stopped
+    ports:
+      - "1514:1514"
+      - "1515:1515"
+      - "55000:55000"
+    volumes:
+      - wazuh_data:/var/ossec/data
+      - /home/ubuntu/zero-trust-hce/logs:/hce-logs:ro
+    networks:
+      - zt-internal
+    mem_limit: 256m
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.11.0
+    container_name: zt-elasticsearch
+    restart: unless-stopped
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - "ES_JAVA_OPTS=-Xms256m -Xmx256m"
+      - bootstrap.memory_lock=false
+    volumes:
+      - elastic_data:/usr/share/elasticsearch/data
+    ports:
+      - "9200:9200"
+    networks:
+      - zt-internal
+    mem_limit: 512m
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.11.0
+    container_name: zt-kibana
+    restart: unless-stopped
+    environment:
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+      NODE_OPTIONS: "--max-old-space-size=256"
+    ports:
+      - "5601:5601"
+    depends_on:
+      - elasticsearch
+    networks:
+      - zt-internal
+      - zt-public
+    mem_limit: 384m
+
+  fastapi:
+    build: ../backend
+    container_name: zt-fastapi
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    depends_on:
+      - postgres
+      - keycloak
+    volumes:
+      - /home/ubuntu/zero-trust-hce/logs:/logs
+    networks:
+      - zt-internal
+      - zt-public
+    mem_limit: 128m
+
+volumes:
+  postgres_data:
+  wazuh_data:
+  elastic_data:
+
+networks:
+  zt-internal:
+    driver: bridge
+  zt-public:
+    driver: bridge

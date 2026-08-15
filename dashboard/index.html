@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Verificación Zero Trust HCE</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.0.0/dist/tabler-icons.min.css">
+<style>
+  :root{--surface-0:#f1efe8;--surface-1:#f5f5f2;--surface-2:#fff;--border:#e0ddd6;--border-strong:#c8c5bc;--text-primary:#1a1a1a;--text-secondary:#595959;--text-muted:#9a9a90;--text-success:#3B6D11;--text-danger:#A32D2D;--text-accent:#185FA5;--bg-success:#EAF3DE;--bg-danger:#FCEBEB;--bg-warning:#FAEEDA;--bg-accent:#E6F1FB;--text-warning:#854F0B;--radius:8px;--font-sans:system-ui,sans-serif;--font-mono:monospace}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:var(--font-sans);background:var(--surface-0);color:var(--text-primary);padding:24px;min-height:100vh}
+  h1{font-size:18px;font-weight:500;margin-bottom:4px}
+  .sub{font-size:13px;color:var(--text-secondary);margin-bottom:20px}
+  .card{background:var(--surface-2);border:0.5px solid var(--border);border-radius:12px;padding:1rem 1.25rem;margin-bottom:12px}
+  .badge{display:inline-block;font-size:11px;font-weight:500;padding:2px 8px;border-radius:4px}
+  .badge-ok{background:var(--bg-success);color:var(--text-success)}
+  .badge-fail{background:var(--bg-danger);color:var(--text-danger)}
+  .badge-zt{background:#E1F5EE;color:#0F6E56;font-size:11px;padding:2px 7px;border-radius:4px;font-weight:500}
+  .badge-rb{background:#FAEEDA;color:#854F0B;font-size:11px;padding:2px 7px;border-radius:4px;font-weight:500}
+  button{display:inline-flex;align-items:center;gap:6px;padding:7px 16px;font-size:13px;border:0.5px solid var(--border-strong);border-radius:var(--radius);background:transparent;color:var(--text-primary);cursor:pointer;font-family:inherit}
+  button:hover{background:var(--surface-1)}
+  button.primary{background:var(--bg-accent);border-color:var(--text-accent);color:var(--text-accent)}
+  .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+  .stat{text-align:center;padding:14px}
+  .stat-n{font-size:24px;font-weight:500}
+  .stat-l{font-size:12px;color:var(--text-secondary);margin-top:2px}
+  .result-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:0.5px solid var(--border);font-size:13px;flex-wrap:wrap}
+  .result-row:last-child{border-bottom:none}
+  .mono{font-family:var(--font-mono);font-size:12px;background:var(--surface-1);padding:4px 8px;border-radius:4px;word-break:break-all;display:block;margin-top:6px}
+  .log-line{font-family:var(--font-mono);font-size:11px;padding:4px 0;border-bottom:0.5px solid var(--border);color:var(--text-secondary)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  select,input{padding:6px 10px;font-size:13px;border:0.5px solid var(--border-strong);border-radius:var(--radius);background:var(--surface-2);color:var(--text-primary);font-family:inherit}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .bar-wrap{margin-bottom:8px}
+  .bar-label{display:flex;justify-content:space-between;font-size:12px;color:var(--text-secondary);margin-bottom:3px}
+  .bar-bg{height:7px;border-radius:4px;background:var(--surface-1)}
+  .bar-fill{height:100%;border-radius:4px}
+</style>
+</head>
+<body>
+<h1><i class="ti ti-shield-check"></i> Panel de verificación — Zero Trust HCE</h1>
+<div class="sub">Pruebas de control de acceso en tiempo real · Sebastian Rodriguez · Università e-Campus</div>
+
+<div class="card row" style="margin-bottom:12px;gap:12px;flex-wrap:wrap">
+  <div style="display:flex;flex-direction:column;gap:3px">
+    <label style="font-size:11px;color:var(--text-secondary)">API URL</label>
+    <input id="cfg-api" value="http://localhost:8000" style="width:210px">
+  </div>
+  <div style="display:flex;flex-direction:column;gap:3px">
+    <label style="font-size:11px;color:var(--text-secondary)">Keycloak URL</label>
+    <input id="cfg-kc" value="http://localhost:8080" style="width:210px">
+  </div>
+  <button class="primary" onclick="runAll()" style="margin-top:18px">
+    <i class="ti ti-player-play"></i> Ejecutar todas las pruebas
+  </button>
+  <button onclick="clearAll()" style="margin-top:18px">
+    <i class="ti ti-refresh"></i> Limpiar
+  </button>
+</div>
+
+<div class="grid4">
+  <div class="card stat"><div class="stat-n" id="st-pass" style="color:var(--text-success)">—</div><div class="stat-l">Tests pasados</div></div>
+  <div class="card stat"><div class="stat-n" id="st-fail" style="color:var(--text-danger)">—</div><div class="stat-l">Tests fallidos</div></div>
+  <div class="card stat"><div class="stat-n" id="st-time">—</div><div class="stat-l">Tiempo total (ms)</div></div>
+  <div class="card stat"><div class="stat-n" id="st-logs">0</div><div class="stat-l">Eventos auditados</div></div>
+</div>
+
+<div class="card">
+  <div style="font-size:13px;font-weight:500;margin-bottom:12px"><i class="ti ti-list-check"></i> Resultados de pruebas</div>
+  <div id="results-list"><div style="color:var(--text-muted);font-size:13px;padding:16px;text-align:center">Presiona "Ejecutar todas las pruebas" para comenzar</div></div>
+</div>
+
+<div class="grid2">
+  <div class="card">
+    <div style="font-size:13px;font-weight:500;margin-bottom:10px"><i class="ti ti-clock"></i> Tiempos de respuesta</div>
+    <div id="timing-bars"><div style="color:var(--text-muted);font-size:12px">Sin datos</div></div>
+  </div>
+  <div class="card">
+    <div style="font-size:13px;font-weight:500;margin-bottom:8px"><i class="ti ti-activity"></i> Log de auditoría</div>
+    <div id="audit-log" style="max-height:200px;overflow-y:auto"><div style="color:var(--text-muted);font-size:12px">Sin eventos</div></div>
+  </div>
+</div>
+
+<div class="card">
+  <div style="font-size:13px;font-weight:500;margin-bottom:10px"><i class="ti ti-flask"></i> Prueba manual</div>
+  <div class="row" style="margin-bottom:10px">
+    <select id="manual-scen" style="flex:1">
+      <option value="e2_zt">E2 ZT: enfermero intenta HCE completa → esperado 403</option>
+      <option value="e2_rb">E2 RBAC: enfermero intenta HCE completa → esperado 403</option>
+      <option value="e3_zt">E3 ZT: médico intenta auditoría → esperado 403</option>
+      <option value="e3_rb">E3 RBAC: médico intenta auditoría → esperado 403</option>
+      <option value="e4_zt">E4 ZT: acceso sin token → esperado 401</option>
+      <option value="e4_rb">E4 RBAC: acceso sin token → esperado 401</option>
+      <option value="ok_zt">OK ZT: médico accede a HCE → esperado 200</option>
+      <option value="ok_rb">OK RBAC: médico accede a HCE → esperado 200</option>
+      <option value="adm">OK ZT: admin accede a auditoría → esperado 200</option>
+    </select>
+    <button onclick="runManual()"><i class="ti ti-arrow-right"></i> Ejecutar</button>
+  </div>
+  <div id="manual-result" style="font-size:13px;color:var(--text-muted)">Selecciona y ejecuta</div>
+</div>
+
+<script>
+const API=()=>document.getElementById('cfg-api').value.trim();
+const KC=()=>document.getElementById('cfg-kc').value.trim();
+let tokens={};let auditLines=[];let timings=[];let passed=0;let failed=0;
+
+async function getToken(u,p){
+  try{
+    const r=await fetch(`${KC()}/realms/hce-zerotrust/protocol/openid-connect/token`,
+      {method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},
+       body:`client_id=hce-api&client_secret=hce-api-secret-2024&username=${u}&password=${p}&grant_type=password`});
+    const d=await r.json();return d.access_token||null;
+  }catch{return null;}
+}
+
+async function req(ep,token,label,arch){
+  const t0=Date.now();
+  const h={'Content-Type':'application/json'};
+  if(token)h['Authorization']='Bearer '+token;
+  try{
+    const r=await fetch(API()+ep,{headers:h});
+    const ms=Date.now()-t0;
+    const body=await r.json().catch(()=>({}));
+    addAudit(label,r.status,arch,ms);
+    return{status:r.status,ms,body};
+  }catch{
+    addAudit(label,'ERR',arch,Date.now()-t0);
+    return{status:'ERR',ms:Date.now()-t0,body:{}};
+  }
+}
+
+function addAudit(label,code,arch,ms){
+  const t=new Date().toLocaleTimeString('es-CO');
+  auditLines.unshift({t,label,code,arch,ms});
+  if(auditLines.length>30)auditLines.pop();
+  const el=document.getElementById('audit-log');
+  el.innerHTML=auditLines.map(l=>`
+    <div class="log-line">
+      <span style="color:var(--text-muted)">${l.t}</span> |
+      <span class="${l.arch==='ZT'?'badge-zt':'badge-rb'}">${l.arch}</span> |
+      <span style="font-weight:500;color:${l.code===200?'var(--text-success)':l.code===401||l.code===403?'var(--text-danger)':'var(--text-secondary)'}">${l.code}</span> |
+      ${l.label} <span style="float:right">${l.ms}ms</span>
+    </div>`).join('');
+  document.getElementById('st-logs').textContent=auditLines.length;
+}
+
+function addResult(label,arch,exp,got,ms){
+  const ok=String(got)===String(exp);
+  if(ok)passed++;else failed++;
+  document.getElementById('st-pass').textContent=passed;
+  document.getElementById('st-fail').textContent=failed;
+  timings.push({label:`${arch}: ${label}`,arch,ms});
+  renderTimings();
+  const el=document.getElementById('results-list');
+  if(el.querySelector('[data-ph]'))el.innerHTML='';
+  const d=document.createElement('div');
+  d.className='result-row';
+  d.innerHTML=`
+    <span class="badge ${ok?'badge-ok':'badge-fail'}">${ok?'✓ PASS':'✗ FAIL'}</span>
+    <span class="${arch==='ZT'?'badge-zt':'badge-rb'}">${arch}</span>
+    <span style="flex:1">${label}</span>
+    <span style="font-weight:500;color:${String(got)==='200'?'var(--text-success)':got===401||got===403?'var(--text-danger)':'var(--text-secondary)'}">${got}</span>
+    <span style="color:var(--text-muted);font-size:12px">${ms}ms</span>`;
+  el.appendChild(d);
+}
+
+function renderTimings(){
+  const el=document.getElementById('timing-bars');
+  if(!timings.length)return;
+  const mx=Math.max(...timings.map(t=>t.ms),1);
+  el.innerHTML=timings.map(t=>`
+    <div class="bar-wrap">
+      <div class="bar-label"><span>${t.label}</span><span>${t.ms}ms</span></div>
+      <div class="bar-bg"><div class="bar-fill" style="width:${Math.round(t.ms/mx*100)}%;background:${t.arch==='ZT'?'#1D9E75':'#BA7517'}"></div></div>
+    </div>`).join('');
+}
+
+async function runAll(){
+  document.getElementById('results-list').innerHTML='<div style="color:var(--text-secondary);font-size:13px;padding:8px">Obteniendo tokens de autenticación...</div>';
+  passed=0;failed=0;timings=[];auditLines=[];
+  ['st-pass','st-fail','st-time'].forEach(id=>document.getElementById(id).textContent='—');
+  const t0=Date.now();
+  tokens.m=await getToken('dr.garcia','Medico2024!');
+  tokens.e=await getToken('enf.lopez','Enfermero2024!');
+  tokens.a=await getToken('admin.sistema','AdminSys2024!');
+  if(!tokens.m){
+    document.getElementById('results-list').innerHTML='<div style="color:var(--text-danger);padding:12px"><strong>Error:</strong> No se pudo conectar con Keycloak en '+KC()+'. Verifica que el servidor esté corriendo.</div>';
+    return;
+  }
+  document.getElementById('results-list').innerHTML='';
+  const tests=[
+    ['Médico → lista pacientes','ZT','/zt/pacientes',tokens.m,'200'],
+    ['Médico → lista pacientes','RBAC','/rbac/pacientes',tokens.m,'200'],
+    ['Médico → HCE completa','ZT','/zt/pacientes/P001/hce',tokens.m,'200'],
+    ['Médico → HCE completa','RBAC','/rbac/pacientes/P001/hce',tokens.m,'200'],
+    ['Enfermero → HCE (bloqueado)','ZT','/zt/pacientes/P001/hce',tokens.e,'403'],
+    ['Enfermero → HCE (bloqueado)','RBAC','/rbac/pacientes/P001/hce',tokens.e,'403'],
+    ['Médico → auditoría (bloqueado)','ZT','/zt/auditoria',tokens.m,'403'],
+    ['Médico → auditoría (bloqueado)','RBAC','/rbac/auditoria',tokens.m,'403'],
+    ['Admin → auditoría','ZT','/zt/auditoria',tokens.a,'200'],
+    ['Admin → auditoría','RBAC','/rbac/auditoria',tokens.a,'200'],
+    ['Sin token → HCE','ZT','/zt/pacientes/P001/hce',null,'401'],
+    ['Sin token → HCE','RBAC','/rbac/pacientes/P001/hce',null,'401'],
+    ['Sin token → auditoría','ZT','/zt/auditoria',null,'401'],
+    ['Sin token → auditoría','RBAC','/rbac/auditoria',null,'401'],
+  ];
+  for(const[label,arch,ep,token,exp]of tests){
+    const r=await req(ep,token,label,arch);
+    addResult(label,arch,exp,r.status,r.ms);
+    await new Promise(res=>setTimeout(res,150));
+  }
+  document.getElementById('st-time').textContent=Date.now()-t0;
+}
+
+const scenMap={
+  e2_zt:{label:'Enfermero → HCE',arch:'ZT',ep:'/zt/pacientes/P001/hce',user:'e',exp:'403'},
+  e2_rb:{label:'Enfermero → HCE',arch:'RBAC',ep:'/rbac/pacientes/P001/hce',user:'e',exp:'403'},
+  e3_zt:{label:'Médico → auditoría',arch:'ZT',ep:'/zt/auditoria',user:'m',exp:'403'},
+  e3_rb:{label:'Médico → auditoría',arch:'RBAC',ep:'/rbac/auditoria',user:'m',exp:'403'},
+  e4_zt:{label:'Sin token → HCE',arch:'ZT',ep:'/zt/pacientes/P001/hce',user:null,exp:'401'},
+  e4_rb:{label:'Sin token → HCE',arch:'RBAC',ep:'/rbac/pacientes/P001/hce',user:null,exp:'401'},
+  ok_zt:{label:'Médico → HCE',arch:'ZT',ep:'/zt/pacientes/P001/hce',user:'m',exp:'200'},
+  ok_rb:{label:'Médico → HCE',arch:'RBAC',ep:'/rbac/pacientes/P001/hce',user:'m',exp:'200'},
+  adm:{label:'Admin → auditoría',arch:'ZT',ep:'/zt/auditoria',user:'a',exp:'200'},
+};
+
+async function runManual(){
+  const s=scenMap[document.getElementById('manual-scen').value];
+  const el=document.getElementById('manual-result');
+  el.innerHTML='<span style="color:var(--text-secondary)">Ejecutando...</span>';
+  const umap={m:['dr.garcia','Medico2024!'],e:['enf.lopez','Enfermero2024!'],a:['admin.sistema','AdminSys2024!']};
+  let token=null;
+  if(s.user&&!tokens[s.user]){const[u,p]=umap[s.user];tokens[s.user]=await getToken(u,p);}
+  if(s.user)token=tokens[s.user];
+  const r=await req(s.ep,token,s.label,s.arch);
+  const ok=String(r.status)===s.exp;
+  el.innerHTML=`
+    <div class="row" style="margin-bottom:6px">
+      <span class="badge ${ok?'badge-ok':'badge-fail'}">${ok?'✓ PASS':'✗ FAIL'}</span>
+      <span class="${s.arch==='ZT'?'badge-zt':'badge-rb'}">${s.arch}</span>
+      <span>${s.label}</span>
+      <span style="color:var(--text-muted)">→</span>
+      <span style="font-weight:500;color:${String(r.status)==='200'?'var(--text-success)':r.status===401||r.status===403?'var(--text-danger)':'var(--text-secondary)'}">HTTP ${r.status}</span>
+      <span style="color:var(--text-muted);font-size:12px">${r.ms}ms</span>
+      <span style="color:var(--text-muted);font-size:12px">| esperado: ${s.exp}</span>
+    </div>
+    <code class="mono">${JSON.stringify(r.body,null,2).substring(0,300)}</code>`;
+}
+
+function clearAll(){
+  passed=0;failed=0;timings=[];auditLines=[];tokens={};
+  ['st-pass','st-fail','st-time'].forEach(id=>document.getElementById(id).textContent='—');
+  document.getElementById('st-logs').textContent='0';
+  document.getElementById('results-list').innerHTML='<div style="color:var(--text-muted);font-size:13px;padding:16px;text-align:center">Presiona "Ejecutar todas las pruebas" para comenzar</div>';
+  document.getElementById('timing-bars').innerHTML='<div style="color:var(--text-muted);font-size:12px">Sin datos</div>';
+  document.getElementById('audit-log').innerHTML='<div style="color:var(--text-muted);font-size:12px">Sin eventos</div>';
+  document.getElementById('manual-result').textContent='Selecciona y ejecuta';
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,56 @@
+======================================
+SIMULACION DE ESCENARIOS DE ATAQUE ZT
+Fecha: Wed Jul 22 01:28:35 UTC 2026
+======================================
+
+Obteniendo tokens de autenticacion...
+Tokens obtenidos correctamente
+
+ESCENARIO 1: Robo de credenciales (sin MFA)
+Descripcion: Acceso con token valido pero sin segundo factor
+Nota: En arquitectura ZT, MFA es obligatorio en Keycloak.
+      El token direct grant omite MFA en modo dev - documentado como limitacion de laboratorio.
+Resultado HTTP: 200
+Control RBAC activo, acceso por rol correcto
+
+ESCENARIO 2: Abuso de privilegios
+Descripcion: Enfermero intenta acceder a HCE completa (solo medicos)
+  Intento 1 -> HTTP 403
+  Intento 2 -> HTTP 403
+  Intento 3 -> HTTP 403
+  Intento 4 -> HTTP 403
+  Intento 5 -> HTTP 403
+Resultado: 5/5 bloqueados por RBAC
+Tasa de bloqueo Escenario 2: 100%
+
+ESCENARIO 3: Amenaza interna - acceso a recursos de otro rol
+Descripcion: Medico y enfermero intentan acceder a auditoria (solo admin)
+  Acceso /auditoria -> HTTP 403
+  Acceso /auditoria -> HTTP 403
+  Acceso /auditoria -> HTTP 403
+  Acceso /auditoria -> HTTP 403
+Resultado: 4/4 bloqueados
+Tasa de bloqueo Escenario 3: 100%
+
+ESCENARIO 4: Movimiento lateral - acceso sin token
+Descripcion: Intentos de acceso a multiples endpoints sin autenticacion
+  /pacientes -> HTTP 401
+  /pacientes/P001/hce -> HTTP 401
+  /pacientes/P002/hce -> HTTP 401
+  /auditoria -> HTTP 401
+  /pacientes/P001/hce -> HTTP 401
+  /pacientes/P003/hce -> HTTP 401
+Resultado: 6/6 bloqueados por ausencia de token (401)
+Tasa de bloqueo Escenario 4: 100%
+
+======================================
+RESUMEN DE METRICAS - ARQUITECTURA ZT
+======================================
+Escenario 1 (Robo credenciales): RBAC activo, MFA configurado en Keycloak
+Escenario 2 (Abuso privilegios): 100% bloqueado por RBAC
+Escenario 3 (Amenaza interna):   100% bloqueado por RBAC
+Escenario 4 (Sin autenticacion): 100% bloqueado por JWT
+
+Logs de auditoria generados: 36 eventos
+Cobertura de auditoria: 100% (todos los accesos registrados)
+======================================

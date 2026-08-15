@@ -1,0 +1,49 @@
+============================================================
+RESUMEN ESTADÍSTICO EXPERIMENTO ZT vs RBAC
+N repeticiones por escenario: 30
+Timestamp: 20260808_230050
+============================================================
+
+--- E2_abuso_privilegios ---
+  [ZT] Bloqueados: 30/30 (100.0%)
+         Tiempo resp (ms): media=915.833 std=2731.762 IC95=[-104.109, 1935.775]
+  [RBAC] Bloqueados: 30/30 (100.0%)
+         Tiempo resp (ms): media=35.8 std=32.245 IC95=[23.761, 47.839]
+
+--- E3_amenaza_interna ---
+  [ZT] Bloqueados: 30/30 (100.0%)
+         Tiempo resp (ms): media=22.667 std=9.639 IC95=[19.068, 26.266]
+  [RBAC] Bloqueados: 30/30 (100.0%)
+         Tiempo resp (ms): media=20.8 std=7.73 IC95=[17.914, 23.686]
+
+--- E4_sin_token ---
+  [ZT] Bloqueados: 30/30 (100.0%)
+         Tiempo resp (ms): media=16.6 std=2.724 IC95=[15.583, 17.617]
+  [RBAC] Bloqueados: 30/30 (100.0%)
+         Tiempo resp (ms): media=16.2 std=2.592 IC95=[15.232, 17.168]
+
+--- E_ABAC_horario ---
+  [ZT] Bloqueados: 30/30 (100.0%)
+         Tiempo resp (ms): media=27.933 std=28.009 IC95=[17.476, 38.391]
+  [RBAC] Bloqueados: 30/30 (100.0%)
+         Tiempo resp (ms): media=19.567 std=4.24 IC95=[17.984, 21.15]
+
+============================================================
+COMPARACIÓN DIFERENCIAL ZT vs RBAC
+============================================================
+
+E2_abuso_privilegios:
+  Tasa bloqueo ZT=100.0% vs RBAC=100.0% → Delta=0.0%
+  Tiempo ZT=915.833ms vs RBAC=35.8ms
+
+E3_amenaza_interna:
+  Tasa bloqueo ZT=100.0% vs RBAC=100.0% → Delta=0.0%
+  Tiempo ZT=22.667ms vs RBAC=20.8ms
+
+E4_sin_token:
+  Tasa bloqueo ZT=100.0% vs RBAC=100.0% → Delta=0.0%
+  Tiempo ZT=16.6ms vs RBAC=16.2ms
+
+E_ABAC_horario:
+  Tasa bloqueo ZT=100.0% vs RBAC=100.0% → Delta=0.0%
+  Tiempo ZT=27.933ms vs RBAC=19.567ms
